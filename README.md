@@ -1,5 +1,7 @@
 # FitToLimit
 
+[![CI](https://github.com/MarcinJablonowski/FitToLimit/actions/workflows/ci.yml/badge.svg)](https://github.com/MarcinJablonowski/FitToLimit/actions/workflows/ci.yml)
+
 100% client-side web app for compressing videos and images strictly under upload size limits directly in your browser. Zero uploads. Everything runs locally on your device.
 
 Live app: [fittolimit.com](https://fittolimit.com)
