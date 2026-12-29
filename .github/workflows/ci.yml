@@ -1,0 +1,112 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Quality & Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run check
+      - run: npm run test:unit
+      - name: Restore cached FFmpeg core
+        id: cache-ffmpeg
+        uses: actions/cache@v4
+        with:
+          path: static/ffmpeg
+          key: ffmpeg-core-0.12.10
+      - name: Download FFmpeg core
+        if: steps.cache-ffmpeg.outputs.cache-hit != 'true'
+        run: npm run setup:ffmpeg
+      - run: npm run build
+      - run: npm run check:bundle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-output
+          path: build
+          retention-days: 1
+
+  e2e:
+    name: E2E (${{ matrix.browser }})
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-output
+          path: build
+      - run: npm ci
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: npx playwright-core install --with-deps ${{ matrix.browser }}
+      - run: node tests/e2e/run-e2e.mjs --browser ${{ matrix.browser }}
+
+  lighthouse:
+    name: Lighthouse (Mobile)
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-output
+          path: build
+      - name: Run Lighthouse checks
+        run: |
+          node scripts/serve-static.mjs build 4173 &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID || true" EXIT
+          sleep 2
+          for ROUTE in "/" "/discord-video-compressor"; do
+            SAFE_NAME=$(echo "$ROUTE" | tr '/' '_' | sed 's/^_$/home/')
+            OUT="lighthouse-${SAFE_NAME}.json"
+            npx --yes lighthouse "http://127.0.0.1:4173${ROUTE}" \
+              --chrome-flags="--headless=new --no-sandbox" \
+              --preset=perf \
+              --only-categories=performance,accessibility,best-practices,seo \
+              --output=json \
+              --output-path="${OUT}"
+            node -e "
+              const fs = require('node:fs');
+              const data = JSON.parse(fs.readFileSync('${OUT}', 'utf8'));
+              const cats = data.categories;
+              const limits = { performance: 0.8, accessibility: 0.95, 'best-practices': 0.95, seo: 0.95 };
+              let failed = false;
+              for (const [key, min] of Object.entries(limits)) {
+                const score = cats[key]?.score ?? 0;
+                console.log('${ROUTE}', key, Math.round(score * 100), '(min ' + Math.round(min * 100) + ')');
+                if (score < min) failed = true;
+              }
+              if (failed) process.exit(1);
+            "
+          done

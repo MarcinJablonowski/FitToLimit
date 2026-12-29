@@ -1,0 +1,11 @@
+build/
+.svelte-kit/
+node_modules/
+package-lock.json
+static/ffmpeg/
+tests/e2e/.tmp/
+tests/**/fixtures/
+tests/**/outputs*/
+tests/**/refs/
+tests/**/report*
+PLAN.md
