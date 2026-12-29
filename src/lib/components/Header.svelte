@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { MediaMode } from '$lib/core/types';
 	import { themeStore } from '$lib/state/theme.svelte';
+	import GitHubIcon from './GitHubIcon.svelte';
 	import ModeTabs from './ModeTabs.svelte';
 
 	interface Props {
@@ -53,7 +54,17 @@
 			<div></div>
 		{/if}
 
-		<div class="flex items-center justify-end">
+		<div class="flex items-center justify-end gap-gutter-sm">
+			<a
+				href="https://github.com/MarcinJablonowski/FitToLimit"
+				target="_blank"
+				rel="noopener noreferrer"
+				aria-label="FitToLimit on GitHub"
+				title="GitHub"
+				class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary"
+			>
+				<GitHubIcon size={26} />
+			</a>
 			<button
 				type="button"
 				role="switch"
